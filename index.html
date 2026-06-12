@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>綠葉蔬食 | 點餐系統</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- 引入 Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 引入 Phosphor Icons (圖示庫) -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            900: '#14532d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f8fafc;
+        }
+        /* 自訂卷軸樣式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1; 
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8; 
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased font-sans">
+
+    <div id="app" class="min-h-screen flex flex-col">
+        <!-- 導覽列 -->
+        <header class="bg-white shadow-sm sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center h-16">
+                    <div class="flex items-center gap-2">
+                        <i class="ph-fill ph-leaf text-brand-500 text-3xl"></i>
+                        <h1 class="text-xl font-bold text-brand-900 tracking-wide">綠葉蔬食 Green Leaf</h1>
+                    </div>
+                    <div class="flex items-center">
+                        <button @click="toggleMobileCart" class="md:hidden relative p-2 text-slate-600 hover:text-brand-600 transition">
+                            <i class="ph ph-shopping-cart text-2xl"></i>
+                            <span v-if="cartTotalItems > 0" class="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/4 -translate-y-1/4 bg-red-500 rounded-full">
+                                {{ cartTotalItems }}
+                            </span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 橫幅區域 -->
+        <div class="bg-brand-50 border-b border-brand-100">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+                <h2 class="text-3xl md:text-4xl font-bold text-brand-900 mb-4">新鮮、健康、純粹的美味</h2>
+                <p class="text-slate-600 max-w-2xl text-lg">嚴選在地小農當季食材，用心烹調每一道蔬食料理，讓您吃得安心無負擔。請選擇您喜愛的餐點加入購物車！</p>
+            </div>
+        </div>
+
+        <!-- 主要內容區 -->
+        <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+            <div class="flex flex-col md:flex-row gap-8">
+                
+                <!-- 左側：菜單區 -->
+                <div class="w-full md:w-2/3">
+                    <h3 class="text-2xl font-bold mb-6 flex items-center gap-2">
+                        <i class="ph ph-fork-knife text-brand-600"></i> 精選主廚菜單
+                    </h3>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <!-- 菜單卡片 -->
+                        <div v-for="item in menu" :key="item.id" class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-shadow duration-300 flex flex-col">
+                            <div class="h-48 overflow-hidden relative">
+                                <img :src="item.image" :alt="item.name" class="w-full h-full object-cover hover:scale-105 transition-transform duration-500">
+                                <div class="absolute top-3 right-3 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-sm font-bold text-brand-700 shadow-sm">
+                                    NT$ {{ item.price }}
+                                </div>
+                            </div>
+                            <div class="p-5 flex flex-col flex-grow">
+                                <h4 class="text-lg font-bold text-slate-800 mb-2">{{ item.name }}</h4>
+                                <p class="text-slate-500 text-sm mb-4 flex-grow">{{ item.description }}</p>
+                                <button @click="addToCart(item)" class="w-full bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold py-2.5 px-4 rounded-xl transition-colors duration-200 flex items-center justify-center gap-2">
+                                    <i class="ph-bold ph-plus"></i> 加入購物車
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：購物車區 (桌面版常駐，手機版由按鈕觸發展開) -->
+                <div :class="{'hidden md:block': !showMobileCart, 'block': showMobileCart}" class="w-full md:w-1/3 fixed md:static top-0 left-0 h-full md:h-auto z-40 bg-black/50 md:bg-transparent">
+                    
+                    <div class="absolute md:static top-0 right-0 w-[85%] sm:w-[400px] md:w-full h-full bg-white md:bg-transparent shadow-2xl md:shadow-none transition-transform duration-300 flex flex-col md:block overflow-hidden rounded-l-3xl md:rounded-none">
+                        
+                        <div class="bg-white md:rounded-2xl md:shadow-lg border-l md:border border-slate-100 h-full md:h-auto flex flex-col md:sticky md:top-24">
+                            
+                            <!-- 購物車標頭 -->
+                            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-brand-50 md:bg-white md:rounded-t-2xl">
+                                <h3 class="text-xl font-bold flex items-center gap-2">
+                                    <i class="ph-fill ph-basket text-brand-600 text-2xl"></i> 我的購物車
+                                </h3>
+                                <button @click="toggleMobileCart" class="md:hidden text-slate-400 hover:text-slate-600">
+                                    <i class="ph ph-x text-2xl"></i>
+                                </button>
+                            </div>
+
+                            <!-- 購物車內容 -->
+                            <div class="p-5 flex-grow overflow-y-auto max-h-[calc(100vh-250px)] md:max-h-[500px]">
+                                <div v-if="cart.length === 0" class="flex flex-col items-center justify-center text-slate-400 py-10">
+                                    <i class="ph ph-shopping-cart text-6xl mb-4 opacity-50"></i>
+                                    <p>您的購物車目前是空的</p>
+                                    <p class="text-sm mt-2">快去挑選美味的餐點吧！</p>
+                                </div>
+
+                                <ul v-else class="space-y-4">
+                                    <li v-for="(item, index) in cart" :key="item.id" class="flex items-center gap-4 py-2">
+                                        <img :src="item.image" :alt="item.name" class="w-16 h-16 rounded-xl object-cover border border-slate-100">
+                                        <div class="flex-grow">
+                                            <div class="flex justify-between mb-1">
+                                                <h5 class="font-medium text-slate-800 line-clamp-1">{{ item.name }}</h5>
+                                                <button @click="removeFromCart(index)" class="text-slate-400 hover:text-red-500 transition">
+                                                    <i class="ph-fill ph-trash text-lg"></i>
+                                                </button>
+                                            </div>
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-brand-600 font-bold">NT$ {{ item.price }}</span>
+                                                <!-- 數量控制器 -->
+                                                <div class="flex items-center bg-slate-50 rounded-lg border border-slate-200">
+                                                    <button @click="decreaseQuantity(index)" class="w-8 h-8 flex items-center justify-center text-slate-500 hover:text-brand-600 hover:bg-slate-100 rounded-l-lg transition">
+                                                        <i class="ph-bold ph-minus text-xs"></i>
+                                                    </button>
+                                                    <span class="w-8 text-center text-sm font-medium">{{ item.quantity }}</span>
+                                                    <button @click="increaseQuantity(index)" class="w-8 h-8 flex items-center justify-center text-slate-500 hover:text-brand-600 hover:bg-slate-100 rounded-r-lg transition">
+                                                        <i class="ph-bold ph-plus text-xs"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <!-- 結帳區 -->
+                            <div class="p-5 border-t border-slate-100 bg-slate-50 md:rounded-b-2xl">
+                                <div class="flex justify-between items-center mb-2 text-slate-600">
+                                    <span>小計</span>
+                                    <span>NT$ {{ cartTotalPrice }}</span>
+                                </div>
+                                <div class="flex justify-between items-center mb-6 text-xl font-bold text-slate-800">
+                                    <span>總金額</span>
+                                    <span class="text-brand-600">NT$ {{ cartTotalPrice }}</span>
+                                </div>
+                                <button 
+                                    @click="checkout" 
+                                    :disabled="cart.length === 0"
+                                    :class="cart.length === 0 ? 'bg-slate-300 cursor-not-allowed' : 'bg-brand-500 hover:bg-brand-600 hover:-translate-y-0.5 shadow-lg hover:shadow-brand-500/30'"
+                                    class="w-full text-white font-bold py-3.5 px-4 rounded-xl transition-all duration-200 flex items-center justify-center gap-2">
+                                    <i class="ph-bold ph-check-circle text-xl"></i> 確認下單
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 頁尾 -->
+        <footer class="bg-white border-t border-slate-200 mt-auto">
+            <div class="max-w-7xl mx-auto px-4 py-6 text-center text-slate-500 text-sm">
+                &copy; 2023 綠葉蔬食 Green Leaf. 僅供展示與練習用途。
+            </div>
+        </footer>
+
+        <!-- 結帳成功彈窗 (Modal) -->
+        <div v-if="showSuccessModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-8 text-center transform transition-all scale-100">
+                <div class="w-20 h-20 bg-green-100 text-brand-500 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <i class="ph-fill ph-check-circle text-5xl"></i>
+                </div>
+                <h3 class="text-2xl font-bold text-slate-800 mb-2">訂單已送出！</h3>
+                <p class="text-slate-600 mb-8">感謝您的訂購，我們的廚師正在為您準備美味的蔬食餐點。請稍候取餐。</p>
+                <button @click="closeModal" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-4 rounded-xl transition-colors">
+                    繼續瀏覽
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Vue 應用程式邏輯 -->
+    <script>
+        const { createApp, ref, computed } = Vue;
+
+        createApp({
+            setup() {
+                // 菜單資料
+                const menu = ref([
+                    {
+                        id: 1,
+                        name: '田園鮮蔬沙拉',
+                        description: '嚴選在地小農新鮮生菜，搭配自製清爽和風柚子醬，開胃無負擔。',
+                        price: 120,
+                        image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=600&auto=format&fit=crop&q=80'
+                    },
+                    {
+                        id: 2,
+                        name: '經典松露野菇義大利麵',
+                        description: '濃郁黑松露香氣，搭配多種鮮嫩菇類與初榨橄欖油清炒，風味絕佳。',
+                        price: 250,
+                        image: 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=600&auto=format&fit=crop&q=80'
+                    },
+                    {
+                        id: 3,
+                        name: '秘製咖哩時蔬飯',
+                        description: '多種香料熬煮的日式溫和咖哩，鋪滿當季烤蔬菜，營養滿分。',
+                        price: 180,
+                        image: 'https://images.unsplash.com/photo-1565557612110-8b1d9edb3145?w=600&auto=format&fit=crop&q=80'
+                    },
+                    {
+                        id: 4,
+                        name: '植物肉起司漢堡',
+                        description: '使用未來漢堡排，搭配純素起司與新鮮番茄生菜，口感扎實滿足。',
+                        price: 200,
+                        image: 'https://images.unsplash.com/photo-1585238342024-78d387f4a707?w=600&auto=format&fit=crop&q=80'
+                    },
+                    {
+                        id: 5,
+                        name: '奶油南瓜濃湯',
+                        description: '慢火熬煮的栗子南瓜，加入燕麥奶增添滑順口感，暖胃首選。',
+                        price: 90,
+                        image: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=600&auto=format&fit=crop&q=80'
+                    },
+                    {
+                        id: 6,
+                        name: '綜合鮮榨綜合果汁',
+                        description: '每日新鮮水果現打，不加一滴水與額外糖分，喝得到自然甘甜。',
+                        price: 80,
+                        image: 'https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?w=600&auto=format&fit=crop&q=80'
+                    }
+                ]);
+
+                // 購物車狀態
+                const cart = ref([]);
+                const showMobileCart = ref(false);
+                const showSuccessModal = ref(false);
+
+                // 計算屬性：購物車總數量
+                const cartTotalItems = computed(() => {
+                    return cart.value.reduce((total, item) => total + item.quantity, 0);
+                });
+
+                // 計算屬性：購物車總金額
+                const cartTotalPrice = computed(() => {
+                    return cart.value.reduce((total, item) => total + (item.price * item.quantity), 0);
+                });
+
+                // 方法：加入購物車
+                const addToCart = (product) => {
+                    const existingItem = cart.value.find(item => item.id === product.id);
+                    if (existingItem) {
+                        existingItem.quantity++;
+                    } else {
+                        cart.value.push({
+                            id: product.id,
+                            name: product.name,
+                            price: product.price,
+                            image: product.image,
+                            quantity: 1
+                        });
+                    }
+                    
+                    // 若在手機版，加入後可考慮自動打開購物車
+                    // showMobileCart.value = true;
+                };
+
+                // 方法：增加數量
+                const increaseQuantity = (index) => {
+                    cart.value[index].quantity++;
+                };
+
+                // 方法：減少數量
+                const decreaseQuantity = (index) => {
+                    if (cart.value[index].quantity > 1) {
+                        cart.value[index].quantity--;
+                    } else {
+                        removeFromCart(index);
+                    }
+                };
+
+                // 方法：移除商品
+                const removeFromCart = (index) => {
+                    cart.value.splice(index, 1);
+                };
+
+                // 方法：切換手機版購物車顯示
+                const toggleMobileCart = () => {
+                    showMobileCart.value = !showMobileCart.value;
+                };
+
+                // 方法：結帳下單
+                const checkout = () => {
+                    if (cart.value.length === 0) return;
+                    showSuccessModal.value = true;
+                };
+
+                // 方法：關閉彈窗並清空購物車
+                const closeModal = () => {
+                    showSuccessModal.value = false;
+                    cart.value = [];
+                    showMobileCart.value = false;
+                };
+
+                return {
+                    menu,
+                    cart,
+                    cartTotalItems,
+                    cartTotalPrice,
+                    showMobileCart,
+                    showSuccessModal,
+                    addToCart,
+                    increaseQuantity,
+                    decreaseQuantity,
+                    removeFromCart,
+                    toggleMobileCart,
+                    checkout,
+                    closeModal
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
